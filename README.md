@@ -36,19 +36,27 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
+### Configurar
+
+Copiar `.env.example` como `.env` y completar `OPENAI_API_KEY`.
+
 ### Para ejecutar
 
-
-- Si se ejecuta por primera vez, primero correr el archivo sample_load_files.py con el siguiente comando
+- Indexar los documentos de `docs/` (la primera vez, y cada vez que cambien los documentos o el modelo de embeddings):
 ```
-pip install -r requirements.txt
+python ingest.py
 ```
 
-- Para ejecutar el backend, se utiliza el siguiente comando
+- Levantar la API (documentación interactiva en http://127.0.0.1:8000/docs):
 ```
 fastapi dev app.py
 ```
 
+### Tests
+```
+pip install -r requirements-dev.txt
+pytest
+```
 
 ## Frontend
 
