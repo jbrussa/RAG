@@ -39,7 +39,7 @@ function App() {
         <Title clase={`element ${show ? "show" : ""}`}>Empowering Humanity Through AI</Title>
         <input className="input" type="text" placeholder="Chat with us" onSubmit={() => setChat(true)} />
       </div>
-
+      <p> {sessionId}</p>
 
      </Section>
     </div>
