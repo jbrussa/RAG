@@ -14,6 +14,7 @@ from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
 
 from classes.rag import RAGBot
+from classes.rate_limit import SlidingWindowLimiter
 from classes.schemas import ChatRequest, ChatResponse, SessionResponse, SourceOut
 from classes.storage import ChatStore
 from config import Settings, get_settings
@@ -46,6 +47,43 @@ def get_bot() -> RAGBot:
     return RAGBot(get_settings())
 
 
+class RateLimits:
+    def __init__(self, cfg: Settings):
+        self.per_ip = SlidingWindowLimiter(cfg.rate_limit_per_minute, window_seconds=60)
+        self.daily = SlidingWindowLimiter(cfg.daily_question_limit, window_seconds=24 * 3600)
+
+
+@lru_cache
+def get_rate_limits() -> RateLimits:
+    return RateLimits(get_settings())
+
+
+def client_ip(request: Request) -> str:
+    # En Render, request.client.host es la IP real del visitante solo si uvicorn
+    # corre con --proxy-headers (ver README). Si no, sería la IP del proxy de
+    # Render y todos los usuarios compartirían el mismo límite.
+    return request.client.host if request.client else "unknown"
+
+
+def enforce_rate_limit(request: Request, limits: Annotated[RateLimits, Depends(get_rate_limits)]) -> None:
+    """Se ejecuta ANTES del endpoint: si se supera un límite, corta con 429."""
+    ip = client_ip(request)
+    wait = limits.per_ip.hit(ip)
+    if wait is not None:
+        log.warning("rate limit por IP superado ip=%s", ip)
+        raise HTTPException(
+            status_code=429,
+            detail="Demasiadas preguntas seguidas. Esperá un momento y probá de nuevo.",
+            headers={"Retry-After": str(int(wait) + 1)},
+        )
+    if limits.daily.hit("global") is not None:
+        log.warning("límite diario global alcanzado")
+        raise HTTPException(
+            status_code=429,
+            detail="La demo alcanzó su límite de uso diario. Volvé a intentar mañana.",
+        )
+
+
 StoreDep = Annotated[ChatStore, Depends(get_store)]
 BotDep = Annotated[RAGBot, Depends(get_bot)]
 SettingsDep = Annotated[Settings, Depends(get_settings)]
@@ -62,14 +100,14 @@ def health() -> dict[str, str]:
 @app.post("/session")
 def create_session(request: Request, store: StoreDep) -> SessionResponse:
     session_id = str(uuid.uuid4())
-    store.create_session(session_id, request.client.host if request.client else "unknown")
+    store.create_session(session_id, client_ip(request))
     return SessionResponse(id=session_id)
 
 
 # Nota: los endpoints son `def` y no `async def` a propósito. Las llamadas a
 # OpenAI y SQLite de acá son bloqueantes; con `def`, FastAPI las corre en un
 # hilo aparte y el servidor puede seguir atendiendo otras requests.
-@app.post("/chat")
+@app.post("/chat", dependencies=[Depends(enforce_rate_limit)])
 def chat(
     body: ChatRequest,
     store: StoreDep,

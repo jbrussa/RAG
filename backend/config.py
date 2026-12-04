@@ -44,6 +44,10 @@ class Settings(BaseSettings):
     session_timeout_minutes: int = 15
     max_question_chars: int = 1000
 
+    # --- Protección de costos (rate limiting) ---
+    rate_limit_per_minute: int = 10  # preguntas por minuto por IP
+    daily_question_limit: int = 300  # preguntas por día entre TODOS los usuarios
+
     # --- API ---
     cors_origins: list[str] = ["http://localhost:3000"]
 

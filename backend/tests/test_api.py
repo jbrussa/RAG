@@ -7,7 +7,7 @@ os.environ.setdefault("OPENAI_API_KEY", "test-key")  # antes de importar la app
 import pytest
 from fastapi.testclient import TestClient
 
-from app import app, get_bot, get_store
+from app import RateLimits, app, get_bot, get_rate_limits, get_settings, get_store
 from classes.rag import RAGAnswer, Source
 from classes.storage import ChatStore
 
@@ -41,6 +41,9 @@ def bot():
 def client(store, bot):
     app.dependency_overrides[get_store] = lambda: store
     app.dependency_overrides[get_bot] = lambda: bot
+    # Limitador nuevo y generoso por test: que el rate limit no interfiera acá
+    limits = RateLimits(get_settings().model_copy(update={"rate_limit_per_minute": 1000}))
+    app.dependency_overrides[get_rate_limits] = lambda: limits
     yield TestClient(app)
     app.dependency_overrides.clear()
 
