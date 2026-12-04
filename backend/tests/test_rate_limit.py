@@ -47,9 +47,9 @@ def test_limits_are_per_key():
 
 @pytest.fixture
 def make_client(tmp_path):
-    def _make(per_minute: int, daily: int) -> TestClient:
+    def _make(per_ip: int, daily: int) -> TestClient:
         cfg = get_settings().model_copy(
-            update={"rate_limit_per_minute": per_minute, "daily_question_limit": daily}
+            update={"questions_per_ip_per_day": per_ip, "daily_question_limit": daily}
         )
         store = ChatStore(tmp_path / "test.db")
         limits = RateLimits(cfg)
@@ -67,7 +67,7 @@ def ask(client: TestClient, sid: str):
 
 
 def test_chat_returns_429_with_retry_after(make_client):
-    client = make_client(per_minute=2, daily=100)
+    client = make_client(per_ip=2, daily=100)
     sid = client.post("/session").json()["id"]
     assert ask(client, sid).status_code == 200
     assert ask(client, sid).status_code == 200
@@ -77,7 +77,7 @@ def test_chat_returns_429_with_retry_after(make_client):
 
 
 def test_daily_global_limit(make_client):
-    client = make_client(per_minute=100, daily=1)
+    client = make_client(per_ip=100, daily=1)
     sid = client.post("/session").json()["id"]
     assert ask(client, sid).status_code == 200
     r = ask(client, sid)

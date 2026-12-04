@@ -49,7 +49,7 @@ def get_bot() -> RAGBot:
 
 class RateLimits:
     def __init__(self, cfg: Settings):
-        self.per_ip = SlidingWindowLimiter(cfg.rate_limit_per_minute, window_seconds=60)
+        self.per_ip = SlidingWindowLimiter(cfg.questions_per_ip_per_day, window_seconds=24 * 3600)
         self.daily = SlidingWindowLimiter(cfg.daily_question_limit, window_seconds=24 * 3600)
 
 
@@ -73,7 +73,7 @@ def enforce_rate_limit(request: Request, limits: Annotated[RateLimits, Depends(g
         log.warning("rate limit por IP superado ip=%s", ip)
         raise HTTPException(
             status_code=429,
-            detail="Demasiadas preguntas seguidas. Esperá un momento y probá de nuevo.",
+            detail="Alcanzaste el límite de preguntas de la demo por hoy. Volvé a intentar más tarde.",
             headers={"Retry-After": str(int(wait) + 1)},
         )
     if limits.daily.hit("global") is not None:

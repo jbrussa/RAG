@@ -70,7 +70,7 @@ pip install -r requirements.txt && python ingest.py
 uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
 ```
 - Variables de entorno: `OPENAI_API_KEY`, `PYTHON_VERSION=3.12.8`, `CORS_ORIGINS=["https://<tu-frontend>"]`.
-  Opcionales: `RATE_LIMIT_PER_MINUTE` (default 10 por IP) y `DAILY_QUESTION_LIMIT` (default 300 en total).
+  Opcionales: `QUESTIONS_PER_IP_PER_DAY` (default 10 por IP cada 24 h) y `DAILY_QUESTION_LIMIT` (default 300 en total).
 
 `--proxy-headers` hace que la app vea la IP real de cada visitante (Render está detrás de un proxy); sin eso, el rate limit trataría a todos los usuarios como uno solo.
 

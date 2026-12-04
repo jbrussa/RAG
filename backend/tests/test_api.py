@@ -42,7 +42,7 @@ def client(store, bot):
     app.dependency_overrides[get_store] = lambda: store
     app.dependency_overrides[get_bot] = lambda: bot
     # Limitador nuevo y generoso por test: que el rate limit no interfiera acá
-    limits = RateLimits(get_settings().model_copy(update={"rate_limit_per_minute": 1000}))
+    limits = RateLimits(get_settings().model_copy(update={"questions_per_ip_per_day": 1000}))
     app.dependency_overrides[get_rate_limits] = lambda: limits
     yield TestClient(app)
     app.dependency_overrides.clear()

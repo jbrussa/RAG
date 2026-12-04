@@ -45,7 +45,7 @@ class Settings(BaseSettings):
     max_question_chars: int = 1000
 
     # --- Protección de costos (rate limiting) ---
-    rate_limit_per_minute: int = 10  # preguntas por minuto por IP
+    questions_per_ip_per_day: int = 10  # preguntas por IP cada 24 horas
     daily_question_limit: int = 300  # preguntas por día entre TODOS los usuarios
 
     # --- API ---
