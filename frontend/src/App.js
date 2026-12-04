@@ -6,6 +6,10 @@ import Title from "./components/Title.jsx";
 import MessageBox from "./components/MessageBox.jsx";
 import Chat from "./components/Chat.jsx";
 
+// URL del backend: en desarrollo es la local; en producción se define con la
+// variable de entorno REACT_APP_API_URL (ej. en Vercel).
+const API_URL = process.env.REACT_APP_API_URL || "http://127.0.0.1:8000";
+
 function App() {
   // Estados y variables
   const [section2, setSection2] = useState(false);
@@ -23,7 +27,7 @@ function App() {
 
   // UseEffect para obtener el ID de la sesión
   useEffect(() => {
-    fetch("http://127.0.0.1:8000/session", {
+    fetch(`${API_URL}/session`, {
       method: "POST", // Especifica que es una solicitud GET
     })
       .then((response) => response.json())
@@ -45,6 +49,8 @@ function App() {
 
   // función para enviar mensajes al chatbot
   const sendMessage = (query) => {
+    query = query.trim();
+    if (!query) return; // no mandar preguntas vacías
     if (!sessionId) {
       console.error("No hay sesión activa.");
       return;
@@ -60,28 +66,38 @@ function App() {
     // Activar el estado de "pensando" mientras se espera la respuesta
     setThinking(true);
 
-    fetch("http://127.0.0.1:8000/message", {
+    const addResponse = (text) =>
+      setMessages((prevMessages) => [...prevMessages, { type: "response", text }]);
+
+    fetch(`${API_URL}/chat`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
-        id: sessionId,
+        "X-Session-Id": sessionId,
       },
-      body: JSON.stringify({ query }),
+      body: JSON.stringify({ question: query }),
     })
-      .then((response) => response.json())
-      .then((data) => {
-        // Agregar las respuestas a la lista de mensajes
-        const newResponseMessage = {
-          type: "response",
-          text: data,
-        };
-        // Actualizamos el estado con la nueva respuesta
-        setMessages((prevMessages) => [...prevMessages, newResponseMessage]);
-
-        // Desactivar el estado de "pensando" una vez recibida la respuesta
-        setThinking(false);
+      .then(async (response) => {
+        const data = await response.json();
+        if (!response.ok) {
+          // El backend explica el error en `detail` (ej. límite diario, sesión vencida)
+          const detail =
+            response.status === 401
+              ? "La sesión venció. Recargá la página para seguir chateando."
+              : typeof data.detail === "string"
+              ? data.detail
+              : "No se pudo procesar la pregunta.";
+          addResponse(detail);
+          return;
+        }
+        addResponse(data.answer);
       })
-      .catch((error) => console.error("Error al llamar a /message:", error));
+      .catch((error) => {
+        console.error("Error al llamar a /chat:", error);
+        addResponse("No se pudo conectar con el servidor. Probá de nuevo en un momento.");
+      })
+      // finally: se ejecuta siempre, haya salido bien o mal
+      .finally(() => setThinking(false));
   };
 
   if (!section2) {

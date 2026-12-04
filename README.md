@@ -37,25 +37,43 @@ pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
+### Configurar
+
+Copiar `.env.example` como `.env` y completar `OPENAI_API_KEY`.
+
 ### Para ejecutar
 
-- Si se ejecuta por primera vez, primero correr el archivo sample_load_files.py con el siguiente comando
-
+- Indexar los documentos de `docs/` (la primera vez, y cada vez que cambien los documentos o el modelo de embeddings):
 ```
-python sample_load_files.py
-```
-
-también se debe instalar fastapi
-
-```
-pip install "fastapi[all]
+python ingest.py
 ```
 
-- Para ejecutar el backend, se utiliza el siguiente comando
-
+- Levantar la API (documentación interactiva en http://127.0.0.1:8000/docs):
 ```
 fastapi dev app.py
 ```
+
+### Tests
+```
+pip install -r requirements-dev.txt
+pytest
+```
+
+### Deploy (Render)
+
+- Root Directory: `backend`
+- Build Command:
+```
+pip install -r requirements.txt && python ingest.py
+```
+- Start Command:
+```
+uvicorn app:app --host 0.0.0.0 --port $PORT --proxy-headers --forwarded-allow-ips="*"
+```
+- Variables de entorno: `OPENAI_API_KEY`, `PYTHON_VERSION=3.12.8`, `CORS_ORIGINS=["https://<tu-frontend>"]`.
+  Opcionales: `QUESTIONS_PER_IP_PER_DAY` (default 10 por IP cada 24 h) y `DAILY_QUESTION_LIMIT` (default 300 en total).
+
+`--proxy-headers` hace que la app vea la IP real de cada visitante (Render está detrás de un proxy); sin eso, el rate limit trataría a todos los usuarios como uno solo.
 
 ## Frontend
 
@@ -72,3 +90,5 @@ npm i
 ```
 npm run start
 ```
+
+- URL del backend: por defecto `http://127.0.0.1:8000`. En producción, definir la variable `REACT_APP_API_URL` (por ejemplo, en Vercel) con la URL del backend en Render.

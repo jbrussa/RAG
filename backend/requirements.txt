@@ -1,9 +1,13 @@
-fastapi
-uvicorn
-langchain_community
-langchain
-langchain-openai
-langchain-chroma
-pypdf
-#pysqlite3-binary 
-pydantic
+# Versiones fijas: garantizan que el proyecto funcione igual en cualquier máquina.
+fastapi[standard]==0.115.11
+uvicorn==0.34.0
+pydantic-settings==2.8.1
+python-dotenv==1.0.1
+langchain==0.3.20
+langchain-core==0.3.44
+langchain-openai==0.3.8
+langchain-chroma==0.2.2
+langchain-text-splitters==0.3.6
+chromadb==0.6.3
+# Solo Linux: Chroma necesita un SQLite moderno (no existe para Windows)
+pysqlite3-binary; sys_platform == "linux"

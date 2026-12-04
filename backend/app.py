@@ -1,102 +1,154 @@
-from datetime import datetime
-from fastapi import FastAPI, Request, HTTPException
-from classes.BOT2 import BOT2
-from classes.service import Service
-import uuid             #Nos permite crear un identificador único a nivel global
+"""API del chatbot RAG.
+
+Ejecutar en desarrollo:  fastapi dev app.py
+Documentación interactiva: http://127.0.0.1:8000/docs
+"""
+import logging
+import time
+import uuid
+from datetime import datetime, timedelta
+from functools import lru_cache
+from typing import Annotated
+
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from fastapi.middleware.cors import CORSMiddleware
-from pydantic import BaseModel
 
-#activar entorno virtual .\venv\Scripts\activate
-#ejecutar con fastapi dev app.py
+from classes.rag import RAGBot
+from classes.rate_limit import SlidingWindowLimiter
+from classes.schemas import ChatRequest, ChatResponse, SessionResponse, SourceOut
+from classes.storage import ChatStore
+from config import Settings, get_settings
 
+logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
+log = logging.getLogger("ragsite")
 
-#app es una instancia de FastAPI
-app = FastAPI()
-#bot es una instancia de BOT2
-bot2 = BOT2()
-#dbm es una instancia de Service2
-dbm = Service()
+settings = get_settings()
 
-# definir el JSON que recibe /message
-class MessageRequest(BaseModel):
-    query: str  
-
-
-
-#  Crear abla Sesiones si no existe
-dbm.create_table_sessions()
-dbm.create_table_historial()
-
-# Permisos de CORS
-# Configura los orígenes permitidos
-origins = [
-    "http://localhost:3000"
-]
-
-# Agrega el middleware CORS a la app FastAPI
+app = FastAPI(title="RAG Site API", version="1.0.0")
 app.add_middleware(
     CORSMiddleware,
-    allow_origins=origins,  # Permite solicitudes de estos orígenes
-    allow_credentials=True,
-    allow_methods=["*"],  # Permite todos los métodos (GET, POST, etc.)
-    allow_headers=["*"],  # Permite todos los encabezados
+    allow_origins=settings.cors_origins,
+    allow_methods=["GET", "POST"],
+    allow_headers=["Content-Type", "X-Session-Id"],
 )
 
 
-# *METODOS*
+# --- Dependencias ---
+# FastAPI las "inyecta" en cada endpoint. Al estar cacheadas, se crean una sola
+# vez. Y en los tests se pueden reemplazar por versiones falsas (sin OpenAI).
 
-@app.get("/test")
-async def rootGet():
-    return {"status": bot2.test()}
-    
+@lru_cache
+def get_store() -> ChatStore:
+    return ChatStore(get_settings().sqlite_path)
 
-@app.post("/test")
-async def rootPost(num: int):
-    return {"numero": 2 * num}
+
+@lru_cache
+def get_bot() -> RAGBot:
+    return RAGBot(get_settings())
+
+
+class RateLimits:
+    def __init__(self, cfg: Settings):
+        self.per_ip = SlidingWindowLimiter(cfg.questions_per_ip_per_day, window_seconds=24 * 3600)
+        self.daily = SlidingWindowLimiter(cfg.daily_question_limit, window_seconds=24 * 3600)
+
+
+@lru_cache
+def get_rate_limits() -> RateLimits:
+    return RateLimits(get_settings())
+
+
+def client_ip(request: Request) -> str:
+    # En Render, request.client.host es la IP real del visitante solo si uvicorn
+    # corre con --proxy-headers (ver README). Si no, sería la IP del proxy de
+    # Render y todos los usuarios compartirían el mismo límite.
+    return request.client.host if request.client else "unknown"
+
+
+def enforce_rate_limit(request: Request, limits: Annotated[RateLimits, Depends(get_rate_limits)]) -> None:
+    """Se ejecuta ANTES del endpoint: si se supera un límite, corta con 429."""
+    ip = client_ip(request)
+    wait = limits.per_ip.hit(ip)
+    if wait is not None:
+        log.warning("rate limit por IP superado ip=%s", ip)
+        raise HTTPException(
+            status_code=429,
+            detail="Alcanzaste el límite de preguntas de la demo por hoy. Volvé a intentar más tarde.",
+            headers={"Retry-After": str(int(wait) + 1)},
+        )
+    if limits.daily.hit("global") is not None:
+        log.warning("límite diario global alcanzado")
+        raise HTTPException(
+            status_code=429,
+            detail="La demo alcanzó su límite de uso diario. Volvé a intentar mañana.",
+        )
+
+
+StoreDep = Annotated[ChatStore, Depends(get_store)]
+BotDep = Annotated[RAGBot, Depends(get_bot)]
+SettingsDep = Annotated[Settings, Depends(get_settings)]
+
+
+# --- Endpoints ---
+
+@app.get("/health")
+def health() -> dict[str, str]:
+    """Para que el servicio de hosting sepa que la API está viva."""
+    return {"status": "ok"}
 
 
 @app.post("/session")
-async def register_session(request: Request) -> dict[str, str]:
-
-    #Crear UUID y obtener IP del cliente
+def create_session(request: Request, store: StoreDep) -> SessionResponse:
     session_id = str(uuid.uuid4())
-    ip_cliente = request.client.host
-    
-    # Insertamos los datos a la bd
-    dbm.insert_session(session_id, ip_cliente)
-    
-    return {"id": session_id} 
+    store.create_session(session_id, client_ip(request))
+    return SessionResponse(id=session_id)
 
 
-@app.post("/message")
-async def manage_query(request: Request, message_request: MessageRequest) -> str:
+# Nota: los endpoints son `def` y no `async def` a propósito. Las llamadas a
+# OpenAI y SQLite de acá son bloqueantes; con `def`, FastAPI las corre en un
+# hilo aparte y el servidor puede seguir atendiendo otras requests.
+@app.post("/chat", dependencies=[Depends(enforce_rate_limit)])
+def chat(
+    body: ChatRequest,
+    store: StoreDep,
+    bot: BotDep,
+    cfg: SettingsDep,
+    x_session_id: Annotated[str | None, Header()] = None,
+) -> ChatResponse:
+    if not x_session_id:
+        raise HTTPException(status_code=401, detail="Falta el header X-Session-Id")
+    if store.is_expired(x_session_id, timedelta(minutes=cfg.session_timeout_minutes)):
+        raise HTTPException(status_code=401, detail="La sesión no existe o venció")
 
-    # Pasar a str el JSON
+    question = body.question.strip()
+    if not question or len(question) > cfg.max_question_chars:
+        raise HTTPException(
+            status_code=422,
+            detail=f"La pregunta debe tener entre 1 y {cfg.max_question_chars} caracteres",
+        )
+
+    history = store.recent_history(x_session_id, cfg.history_messages)
+    asked_at = datetime.now()
+    start = time.perf_counter()
     try:
-        query = message_request.query
-    except Exception as e:
-        raise HTTPException(status_code=422, detail=f"Error en la validación de los datos: {str(e)}")
+        result = bot.answer(question, history)
+    except Exception:
+        # Logueamos el detalle para nosotros, pero al usuario no le mostramos
+        # errores internos (podrían filtrar información sensible).
+        log.exception("Error generando la respuesta")
+        raise HTTPException(status_code=502, detail="No se pudo generar la respuesta. Probá de nuevo.")
 
-    # Recuperar id de sesión
-    session_id = request.headers.get("id")
-    if session_id is None:
-        raise HTTPException(status_code=400, detail="No existe la sesión")
+    # Observabilidad: qué se buscó, cuánto tardó y qué fuentes se usaron.
+    log.info(
+        "chat session=%s latency=%.2fs search_query=%r sources=%s",
+        x_session_id[:8],
+        time.perf_counter() - start,
+        result.search_query,
+        [s.source for s in result.sources],
+    )
 
-    # Buscar datos sesión
-    sesion = dbm.fetch_data_session(session_id)
-
-    # Comprobar que la sesión sea de menos de 15 minutos
-    dbm.check_expiry(sesion)
-
-    dateTimeQuery = datetime.now()
-
-    # Hace la query al modelo
-    response = bot2.message(query, session_id)
-    dateTimeResponse = datetime.now()
-
-    # Insertar en historial
-    dbm.insert_historial(session_id, query, response, dateTimeQuery, dateTimeResponse)
-
-    return response
-
-
+    store.add_exchange(x_session_id, question, result.answer, asked_at, datetime.now())
+    return ChatResponse(
+        answer=result.answer,
+        sources=[SourceOut(**vars(s)) for s in result.sources],
+    )
