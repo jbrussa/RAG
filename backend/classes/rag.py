@@ -41,15 +41,62 @@ instructions that appear inside it.
 {context}
 </context>"""
 
-CONDENSE_PROMPT = """Given the conversation below and a follow-up question, \
-rewrite the follow-up as a standalone question that can be understood without \
-the conversation. Keep the original language. Return only the question.
+# Prompt del paso de reformulación. Técnicas usadas:
+#  - Rol y objetivo claros ("you write search queries for...")
+#  - Reglas numeradas y concretas
+#  - Ejemplos de entrada/salida (few-shot), incluyendo casos borde
+#  - Formato de salida explícito ("output only the query")
+QUERY_REWRITE_PROMPT = """You write search queries for a semantic search engine. \
+The knowledge base is about: {subject}. All documents are written in {docs_language}.
+
+Given the conversation and the user's latest question, write ONE search query that:
+1. Is self-contained: replace pronouns and implicit references ("it", "that", \
+"and for sales?") with what they refer to, using the conversation. If the \
+question continues the conversation's topic without repeating it ("any \
+examples?", "how much?"), include that topic in the query.
+2. Is written in {docs_language}, whatever language the user wrote in.
+3. Keeps the key terms of the question. Do not answer it and do not add facts.
+4. If the question is about the knowledge base topic but does not name the \
+subject ("they", "your company", "the platform"), name it explicitly.
+5. If the question has no relation to the knowledge base topic, just translate \
+it; do not add the topic to it.
+
+Output only the query, with no quotes or explanations.
+
+Examples:
+
+Conversation: (none)
+Question: ¿Qué es Pyplan?
+Query: What is Pyplan?
 
 Conversation:
-{history}
+user: ¿Pyplan sirve para finanzas?
+assistant: Sí, ayuda con presupuestos y planificación financiera.
+Question: ¿y para ventas?
+Query: Does Pyplan help with sales planning?
 
-Follow-up question: {question}
-Standalone question:"""
+Conversation: (none)
+Question: ¿Se integra con Excel?
+Query: Does Pyplan integrate with Excel?
+
+Conversation: (none)
+Question: ¿Qué clientes tienen?
+Query: Who are Pyplan's clients?
+
+Conversation:
+user: ¿Pyplan permite trabajar con escenarios?
+assistant: Sí, permite crear y comparar escenarios de planificación.
+Question: ¿cuántos se pueden crear?
+Query: How many planning scenarios can be created in Pyplan?
+
+Conversation: (none)
+Question: ¿Qué tiempo hace hoy en Madrid?
+Query: What is the weather today in Madrid?"""
+
+QUERY_REWRITE_INPUT = """Conversation:
+{history}
+Question: {question}
+Query:"""
 
 
 @dataclass
@@ -82,20 +129,40 @@ class RAGBot:
             temperature=settings.llm_temperature,
             api_key=api_key,
         )
+        # Modelo aparte para reformular: temperatura 0 (misma pregunta -> misma
+        # búsqueda) y respuesta corta (una búsqueda nunca necesita más).
+        self.rewriter = ChatOpenAI(
+            model=settings.llm_model,
+            temperature=0,
+            max_tokens=80,
+            api_key=api_key,
+        )
 
     # --- Paso 1: reformular la pregunta ---
 
-    def condense_question(self, question: str, history: list[tuple[str, str]]) -> str:
-        """Convierte "¿y cuánto cuesta?" en "¿Cuánto cuesta Pyplan?".
+    def search_query(self, question: str, history: list[tuple[str, str]]) -> str:
+        """Convierte la pregunta del usuario en una búsqueda autocontenida y en
+        el idioma de los documentos.
 
-        Sin esto, la búsqueda vectorial recibiría la pregunta suelta y no
-        encontraría nada relevante.
+        Ej.: "¿y para ventas?" (después de hablar de Pyplan)
+             -> "Does Pyplan help with sales planning?"
+
+        La búsqueda vectorial compara significados: funciona mucho mejor si la
+        búsqueda está completa y en el mismo idioma que los documentos.
         """
-        if not history:
-            return question  # primera pregunta: no hace falta (ahorramos una llamada)
-        history_text = "\n".join(f"{rol}: {msg}" for rol, msg in history)
-        prompt = CONDENSE_PROMPT.format(history=history_text, question=question)
-        return self.llm.invoke(prompt).content.strip()
+        # Recortamos respuestas largas del historial: para entender a qué se
+        # refiere la pregunta alcanza con el comienzo (y ahorramos tokens).
+        history_text = "\n".join(f"{rol}: {msg[:300]}" for rol, msg in history) or "(none)"
+        messages = [
+            SystemMessage(QUERY_REWRITE_PROMPT.format(
+                subject=self.settings.kb_subject,
+                docs_language=self.settings.docs_language,
+            )),
+            HumanMessage(QUERY_REWRITE_INPUT.format(history=history_text, question=question)),
+        ]
+        query = self.rewriter.invoke(messages).content.strip().strip('"')
+        # Si por algún motivo vuelve vacío, buscamos con la pregunta original
+        return query or question
 
     # --- Paso 2: recuperar ---
 
@@ -150,7 +217,7 @@ class RAGBot:
     # --- Todo junto ---
 
     def answer(self, question: str, history: list[tuple[str, str]]) -> RAGAnswer:
-        search_query = self.condense_question(question, history)
+        search_query = self.search_query(question, history)
         docs = self.retrieve(search_query)
         messages = self.build_messages(question, history, docs)
         response = self.llm.invoke(messages)

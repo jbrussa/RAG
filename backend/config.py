@@ -34,6 +34,12 @@ class Settings(BaseSettings):
     chunk_size: int = 1000
     chunk_overlap: int = 150
 
+    # --- Sobre la base de conocimiento ---
+    # Se usan al reformular la pregunta: de qué tratan los documentos y en qué
+    # idioma están (la búsqueda se escribe en ese idioma).
+    kb_subject: str = "Pyplan, a corporate planning and analytics platform"
+    docs_language: str = "English"
+
     # --- Recuperación ---
     retrieval_k: int = 4
     # Relevancia mínima (0 a 1) para que un chunk se use como contexto.

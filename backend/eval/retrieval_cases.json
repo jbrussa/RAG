@@ -1,0 +1,17 @@
+[
+  {"question": "¿Qué es Pyplan?", "expected": ["home.md", "platform.md"]},
+  {"question": "¿Para qué áreas de una empresa sirve Pyplan?", "expected": ["solutions.md", "home.md"]},
+  {"question": "¿Cómo ayuda Pyplan con el presupuesto y la planificación financiera?", "expected": ["finance.md", "solutions.md", "home.md"], "note": "home.md también describe budgeting (verificado con grep)"},
+  {"question": "¿Sirve para mejorar el pronóstico de ventas?", "expected": ["sales.md", "solutions.md"]},
+  {"question": "¿Qué ofrece para la planificación de operaciones?", "expected": ["operations.md", "solutions.md"]},
+  {"question": "¿En qué lenguaje de programación está basado?", "expected": ["platform.md"]},
+  {"question": "¿Tiene seguridad basada en roles?", "expected": ["platform.md"]},
+  {"question": "¿Qué casos de éxito tienen?", "expected": ["cases.md"]},
+  {"question": "¿Ayudaron a alguna empresa a optimizar la producción de leche?", "expected": ["cases.md"]},
+  {"question": "¿Se puede conectar con distintas fuentes de datos?", "expected": ["platform.md"]},
+  {"question": "¿y para qué áreas sirve?", "history": [["user", "¿Qué es Pyplan?"], ["assistant", "Pyplan es una plataforma de planificación y análisis corporativo."]], "expected": ["solutions.md", "home.md"]},
+  {"question": "¿y para ventas?", "history": [["user", "¿Pyplan sirve para finanzas?"], ["assistant", "Sí, Pyplan ayuda con presupuestos y planificación financiera."]], "expected": ["sales.md", "solutions.md"]},
+  {"question": "¿tienen algún ejemplo real?", "history": [["user", "¿Pyplan mejora el pronóstico de demanda?"], ["assistant", "Sí, ayuda a mejorar la precisión del pronóstico de demanda."]], "expected": ["cases.md", "home.md", "operations.md", "sales.md"], "note": "las tarjetas de casos de éxito se repiten en varias páginas scrapeadas"},
+  {"question": "¿Cuál es la capital de Francia?", "expected": []},
+  {"question": "Dame una receta de empanadas", "expected": []}
+]
