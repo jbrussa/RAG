@@ -6,21 +6,59 @@
   overflow: hidden;
 }
 
-.background-video {
+/* ===== Fondo: color base + manchas de color difuminadas + trama de puntos ===== */
+.background {
   position: absolute;
   inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  overflow: hidden;
+  background: linear-gradient(160deg, #f5f7fc 0%, #e8ecf6 55%, #dfe5f3 100%);
 }
 
-/* Velo suave sobre el video: mejora el contraste del contenido */
-.section::after {
-  content: "";
+/* Cada "blob" es un círculo de color muy desenfocado */
+.blob {
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(90px);
+  opacity: 0.55;
+}
+
+.blob-1 {
+  /* azul de la marca, arriba a la izquierda */
+  width: 55vmax;
+  height: 55vmax;
+  top: -20vmax;
+  left: -15vmax;
+  background: #8fa2d6;
+}
+
+.blob-2 {
+  /* azul más intenso, abajo a la derecha */
+  width: 50vmax;
+  height: 50vmax;
+  bottom: -22vmax;
+  right: -12vmax;
+  background: #4e6194;
+  opacity: 0.35;
+}
+
+.blob-3 {
+  /* toque cálido del amarillo del logo */
+  width: 30vmax;
+  height: 30vmax;
+  top: 35%;
+  right: 18%;
+  background: #f3d974;
+  opacity: 0.28;
+}
+
+/* Trama de puntos sutil, que se desvanece hacia los bordes */
+.dots {
   position: absolute;
   inset: 0;
-  background: linear-gradient(180deg, rgba(255, 255, 255, 0.15), rgba(230, 234, 244, 0.45));
-  pointer-events: none;
+  background-image: radial-gradient(rgba(78, 97, 148, 0.18) 1px, transparent 1px);
+  background-size: 24px 24px;
+  mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
+  -webkit-mask-image: radial-gradient(ellipse at center, #000 30%, transparent 75%);
 }
 
 .content {
