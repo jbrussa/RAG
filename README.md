@@ -2,7 +2,7 @@
 
 Proyecto que aplica Generación Aumentada por Recuperación (Retrieval-Augmented Generation), una técnica utilizada para mejorar las respuestas de los modelos de lenguaje grandes utilizando información específica aportada por el desarrollador.
 
-![Descripción del GIF](./frontend/src/assets/ragsite.gif)
+![Demo: el asistente responde una pregunta y una pregunta de seguimiento, mostrando las fuentes de cada respuesta](./assets/demo.gif)
 
 ## Backend
 
