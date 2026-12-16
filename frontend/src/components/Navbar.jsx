@@ -1,19 +1,16 @@
-import React from 'react'
-import '../styles/Navbar.css'
-import logo from '../assets/logo.webp'
+import React from "react";
+import "../styles/Navbar.css";
+import logo from "../assets/logo.webp";
 
 const Navbar = () => {
   return (
-    <div className='navbar'>
-        
-        <img className='logo' src={logo} alt='logo' />
-    
-        <div className='contact'>
-            <button className='contact-button'>Contact Us</button>
+    <nav className="navbar">
+      <img className="logo" src={logo} alt="Pyplan" />
+      <button type="button" className="contact-button">
+        Contact Us
+      </button>
+    </nav>
+  );
+};
 
-        </div>
-    </div>
-  )
-}
-
-export default Navbar
+export default Navbar;

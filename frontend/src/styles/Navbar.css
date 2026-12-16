@@ -1,33 +1,48 @@
-.navbar{
-    background-color: rgb(255, 255, 255, 0.5);
-    width: 100vw; /* Limita el tamaño máximo al ancho de la ventana */
-    height: 70px;
-    color: white;
-    padding: 10px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
+.navbar {
+  flex-shrink: 0;
+  height: var(--navbar-height);
+  padding: 0 clamp(16px, 4vw, 48px);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  background: rgba(255, 255, 255, 0.55);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--color-border);
 }
 
-.logo{
-    width: 200px;
-    padding: 10px;
+/* La imagen es cuadrada con mucho margen: la mostramos en una caja ancha y
+   object-fit: cover recorta el margen de arriba y abajo. */
+.logo {
+  width: 200px;
+  height: 56px;
+  object-fit: cover;
 }
 
-.contact-button{
-    background-color: rgb(255, 255, 255, 0.8);
-    color: #4e6194;
-    padding: 10px 20px;
-    border: none;
-    border-radius: 5px;
-    cursor: pointer;
-    margin-right: 50px;
-    border:#4e6194 1px solid;
-    height: 50px;
-    font-size: 1.1em;
+.contact-button {
+  background: var(--color-surface-solid);
+  color: var(--color-primary);
+  border: 1px solid var(--color-primary);
+  padding: 10px 20px;
+  border-radius: var(--radius-pill);
+  font-size: 0.95rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s, color 0.2s;
 }
 
-.contact-button:hover{
-    background-color: #4e6194;
-    color: white;
+.contact-button:hover {
+  background: var(--color-primary);
+  color: #fff;
+}
+
+@media (max-width: 480px) {
+  .logo {
+    width: 150px;
+    height: 42px;
+  }
+
+  .contact-button {
+    padding: 8px 14px;
+    font-size: 0.85rem;
+  }
 }

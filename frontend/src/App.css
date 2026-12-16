@@ -1,48 +1,128 @@
-/* Reseteo global */
-* {
-  box-sizing: border-box; /* Incluye padding y border en el ancho */
+/* ===== Design tokens: colores, tamaños y sombras en UN solo lugar ===== */
+:root {
+  --color-primary: #4e6194;
+  --color-primary-dark: #3b4b78;
+  --color-primary-soft: #e6eaf4;
+  --color-text: #1c2333;
+  --color-muted: #5b6478;
+  --color-border: rgba(78, 97, 148, 0.18);
+  --color-surface: rgba(255, 255, 255, 0.78);
+  --color-surface-solid: #ffffff;
+  --color-error-bg: #fdecec;
+  --color-error-text: #9b2c2c;
+  --color-success: #2f9e6b;
+
+  --radius-sm: 8px;
+  --radius-md: 14px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --shadow-sm: 0 1px 3px rgba(20, 30, 60, 0.08);
+  --shadow-md: 0 8px 24px rgba(20, 30, 60, 0.12);
+  --shadow-lg: 0 24px 60px rgba(20, 30, 60, 0.18);
+
+  --font: "Sora", system-ui, -apple-system, "Segoe UI", sans-serif;
+  --navbar-height: 72px;
+}
+
+/* ===== Reset ===== */
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
 }
 
 html,
 body {
   margin: 0;
   padding: 0;
-  width: 100%;
-  overflow-x: hidden; /* Evita el desbordamiento horizontal */
+  height: 100%;
+  font-family: var(--font);
+  color: var(--color-text);
+  -webkit-font-smoothing: antialiased;
 }
 
-.container {
-  width: 100%;
-  height: 750px;
-  margin: 0 auto;
-  padding: 0 1rem;
+button,
+textarea,
+input {
+  font: inherit;
+  color: inherit;
+}
+
+/* Visible para lectores de pantalla, invisible en pantalla */
+.visually-hidden {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Foco visible para quien navega con teclado */
+:focus-visible {
+  outline: 3px solid rgba(78, 97, 148, 0.45);
+  outline-offset: 2px;
+}
+
+/* ===== Layout principal ===== */
+.main {
+  flex: 1;
+  min-height: 0; /* permite que el chat haga scroll interno */
   display: flex;
-  flex-direction: column;
   justify-content: center;
   align-items: center;
+  padding: 24px 16px;
 }
 
-.input {
-  width: 50%;
-  height: 3.5rem;
-  margin-top: 1rem;
-  border-radius: 8px;
-  border: #4e6194 3px solid;
-  padding-left: 10px;
-  font-family: "Sora", sans-serif;
+/* ===== Componentes compartidos ===== */
+.chip {
+  border: 1px solid var(--color-border);
+  background: var(--color-surface);
+  backdrop-filter: blur(8px);
+  color: var(--color-primary-dark);
+  padding: 10px 16px;
+  border-radius: var(--radius-pill);
+  font-size: 0.9rem;
+  cursor: pointer;
+  box-shadow: var(--shadow-sm);
+  transition: background 0.2s, transform 0.2s, box-shadow 0.2s;
 }
 
-.input:hover {
-  border: #9dabd4 3px solid;
+.chip:hover {
+  background: var(--color-surface-solid);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow-md);
 }
 
-.input:focus {
-  outline: none; /* Quita el contorno negro */
-  border: #9dabd4 3px solid;
+.ghost-button {
+  border: 1px solid var(--color-border);
+  background: transparent;
+  color: var(--color-primary-dark);
+  padding: 8px 14px;
+  border-radius: var(--radius-pill);
+  font-size: 0.85rem;
+  cursor: pointer;
+  white-space: nowrap;
+  transition: background 0.2s;
 }
 
-input::placeholder {
-  color: gray; /* Color del texto */
-  font-size: 14px; /* Cambia el tamaño de la letra */
-  font-family: "Sora", sans-serif;
+.ghost-button:hover:not(:disabled) {
+  background: var(--color-primary-soft);
+}
+
+.ghost-button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+/* Respetar a quien pide menos animaciones en su sistema operativo */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
 }
