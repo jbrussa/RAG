@@ -53,6 +53,10 @@ class Settings(BaseSettings):
     # --- Protección de costos (rate limiting) ---
     questions_per_ip_per_day: int = 10  # preguntas por IP cada 24 horas
     daily_question_limit: int = 300  # preguntas por día entre TODOS los usuarios
+    # Cuántos proxies de confianza hay delante de la app (Render = 1).
+    # 0 = ignorar X-Forwarded-For (desarrollo local: no hay proxy y el header
+    # lo podría inventar cualquiera). Ver client_ip() en app.py.
+    trusted_proxy_hops: int = 0
 
     # --- API ---
     cors_origins: list[str] = ["http://localhost:3000"]

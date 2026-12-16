@@ -58,10 +58,24 @@ def get_rate_limits() -> RateLimits:
     return RateLimits(get_settings())
 
 
-def client_ip(request: Request) -> str:
-    # En Render, request.client.host es la IP real del visitante solo si uvicorn
-    # corre con --proxy-headers (ver README). Si no, sería la IP del proxy de
-    # Render y todos los usuarios compartirían el mismo límite.
+def client_ip(request: Request, trusted_hops: int | None = None) -> str:
+    """IP real del visitante, a prueba de IPs inventadas.
+
+    Detrás de un proxy (Render), la conexión viene del proxy y la IP del
+    visitante llega en X-Forwarded-For. Ese header lo puede escribir cualquiera:
+    el proxy NO lo borra, solo AGREGA al final la IP que ve. Por ejemplo:
+
+        X-Forwarded-For: 6.6.6.6 (inventada por el cliente), 181.1.2.3 (agregada por Render)
+
+    Por eso se cuenta desde la DERECHA tantos lugares como proxies de confianza
+    haya (trusted_proxy_hops). Tomar el primer valor sería un agujero de seguridad.
+    """
+    hops = get_settings().trusted_proxy_hops if trusted_hops is None else trusted_hops
+    forwarded = request.headers.get("x-forwarded-for")
+    if hops > 0 and forwarded:
+        hosts = [h.strip() for h in forwarded.split(",") if h.strip()]
+        if len(hosts) >= hops:
+            return hosts[-hops]
     return request.client.host if request.client else "unknown"
 
 
